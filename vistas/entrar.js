@@ -2,7 +2,7 @@
 import * as V from '../js/boveda.js';
 import { $, esc, ico, hoy, dSem, fDia, cap, espera, pl } from '../js/util.js';
 import { S } from '../js/estado.js';
-import { A, hoja, aviso, sinAviso, campo, fila } from '../js/ui.js';
+import { A, hoja, menu, aviso, sinAviso, campo, fila } from '../js/ui.js';
 import { ventana, altoTotal, ponerCielo } from '../js/marco.js';
 import { elegir } from '../js/fotos.js';
 import * as Dr from '../js/drive.js';
@@ -59,33 +59,40 @@ A.yatengo = async () => {
 // Vincula este equipo con Drive y, si allá hay un diario, ofrece abrirlo o unirlo
 export async function conectar(l) {
   aviso('Conectando con tu Drive…', { ico: 'cloud-arrow-up', ms: 60000 }); let r; try { r = await Dr.vincular(l); } catch (e) { return aviso(e.message, { ms: 8000 }); } sinAviso();
-  const v = await V.vault(); if (!v) { if (r.diarios?.length) return desdeDrive(r.diarios); await bienvenida(); return aviso('Conectado con tu Drive. Creá tu diario y la copia se hace sola.', { ico: 'cloud-check', ms: 7000 }); }
+  const v = await V.vault(); if (!v) { bienvenida(); if (r.diarios?.length) return desdeDrive(r.diarios); return aviso('Conectado con tu Drive. Creá tu diario y la copia se hace sola.', { ico: 'cloud-check', ms: 7000 }); }
   if (V.isOpen()) return despues(r.diarios); aviso('Conectado con tu Drive. Abrí el diario para hacer la primera copia.', { ico: 'cloud-check', ms: 7000 }); pendiente = r.diarios || [];
 }
 let pendiente = null; export const conectadoAntes = async () => { if (pendiente) { const p = pendiente; pendiente = null; await despues(p); } };
 async function despues(L = []) {
   const v = await V.vault(), otro = L.find(d => d.v !== v.id && d.n), mismo = L.some(d => d.v === v.id);
-  if (otro && !mismo) {
-    const r = await hoja({ titulo: 'En tu Drive ya hay un diario', clase: 'escribe', cuerpo: `<p>Tiene <b>${otro.n} entradas</b>${otro.ult ? `, la última del ${fDia(otro.ult)}` : ''}. Si es tuyo, escribí la contraseña con la que lo creaste y los unimos: desde ahí este equipo y el otro comparten el mismo diario y la misma contraseña.</p>${campo('Contraseña de ese diario', 'p', 'type="password" autocomplete="current-password"')}`, ok: 'Unirlos', no: 'Dejarlos separados' });
-    if (r) { aviso('Uniendo los diarios…', { ms: 120000 }); try { const x = await Dr.leerDiario(otro.v), q = await V.adoptar(x.texto, r.p); await Dr.fijarRev(x.rev); await entrar(true); aviso(`Listo, sumé ${q.n} entradas.`, { ico: 'check-circle' }); if (await V.bioAvailable()) await ofrecerHuella(); } catch (e) { aviso(e.message, { ms: 7000 }); } }
+  if (otro && !mismo) for (let mal = 0; ; mal = 1) {
+    const r = await hoja({ titulo: 'En tu Drive ya hay un diario', clase: 'escribe', cuerpo: `<p>Tiene <b>${pl(otro.n, 'entrada', 'entradas')}</b>${otro.ult ? `, la última del ${fDia(otro.ult)}` : ''}. Si es tuyo, escribí la contraseña con la que lo creaste y los unimos: desde ahí este equipo y el otro comparten el mismo diario y la misma contraseña.</p>${campo('Contraseña de ese diario', 'p', 'type="password" autocomplete="current-password" required')}${noVa(mal)}`, ok: 'Unirlos', no: 'Dejarlos separados' }); if (!r) break;
+    aviso('Uniendo los diarios…', { ms: 120000 });
+    try { const x = await Dr.leerDiario(otro.v), q = await V.adoptar(x.texto, r.p); await Dr.fijarRev(x.rev); await entrar(true); aviso(`Listo, sumé ${pl(q.n, 'entrada', 'entradas')}.`, { ico: 'check-circle' }); if (await V.bioAvailable()) await ofrecerHuella(); break; }
+    catch (e) { if (e.cod === 'clave') { sinAviso(); continue; } aviso(e.message, { ms: 7000 }); break; }
   }
   const s = await Dr.sincronizar({ forzar: 1 }); if (s.error) return aviso(s.error, { ms: 8000 }); if (!s.ok) return; aviso('Copia guardada en tu Drive. Desde ahora se hace sola.', { ico: 'cloud-check', ms: 7000 });
-  const a = await Av.aviso_(); if (a?.on || !Av.hayAvisos() || Notification.permission === 'denied') return; await espera(1200); // con Drive conectado ya se puede mandar el aviso diario
-  const r = await hoja({ titulo: '¿Te aviso para escribir?', cuerpo: `<p>Un aviso por día, y solo si todavía no escribiste. Lo cambiás cuando quieras en Ajustes.</p>${campo('A qué hora', 'h', 'type="time" required', a?.hora || '21:30')}`, ok: 'Activar el aviso', no: 'Ahora no' }); if (!r) return;
-  try { await Av.activar({ hora: r.h, dias: [1, 2, 3, 4, 5, 6, 7], momento: a?.momento || '' }); aviso(`Listo. El aviso llega a las ${r.h}, si no escribiste antes.`, { ico: 'bell-ringing', ms: 6000 }); } catch (e) { aviso(e.message, { ms: 7000 }); }
+  const a = await Av.aviso_(); if (a?.on || !puedeAvisar()) return; await espera(1200); // con Drive conectado ya se puede mandar el aviso diario
+  const r = await hoja({ titulo: '¿Te aviso para escribir?', cuerpo: `<p>Un aviso por día, y solo si todavía no escribiste. Lo cambiás cuando quieras en Ajustes.</p>${campo('A qué hora', 'h', 'type="time" required', a?.hora || '21:30')}`, ok: 'Activar el aviso', no: 'Ahora no' }); if (r) await prenderAviso(r.h, a?.momento);
 }
-async function desdeDrive(L) {
-  L ||= await Dr.diarios().catch(() => []); const d = L[0]; if (!d) return aviso('En tu Drive todavía no hay ninguna copia');
-  const r = await hoja({ titulo: 'Encontré tu diario', clase: 'escribe', cuerpo: `<p><b>${d.n} entradas</b>${d.ult ? `, la última del ${fDia(d.ult)}` : ''}.</p>${campo('Contraseña del diario', 'p', 'type="password" autocomplete="current-password" required autofocus')}`, ok: 'Abrirlo acá' }); if (!r) return;
-  aviso('Trayendo tu diario…', { ms: 120000 }); try { const x = await Dr.leerDiario(d.v); await V.importBackup(new Blob([x.texto]), r.p); await Dr.fijarRev(x.rev); sinAviso(); navigator.storage?.persist?.(); await ofrecerHuella(); await entrar(); Dr.sincronizar(); } catch (e) { aviso(e.message, { ms: 7000 }); }
+export const puedeAvisar = () => Dr.est.estado !== 'no' && Av.hayAvisos() && Notification.permission !== 'denied';
+export async function prenderAviso(hora, momento = '') { try { await Av.activar({ hora, dias: [1, 2, 3, 4, 5, 6, 7], momento }); aviso(`Listo. El aviso llega a las ${hora}, si no escribiste antes.`, { ico: 'bell-ringing', ms: 6000 }); return true; } catch (e) { aviso(e.message, { ms: 7000 }); } }
+const noVa = mal => `<p class="err" role="alert" style="text-align:left">${mal ? 'Esa no es la contraseña de ese diario' : ''}</p>`;
+async function desdeDrive(L, mal) {
+  L ||= await Dr.diarios().catch(() => []); if (!L.length) return aviso('En tu Drive todavía no hay ninguna copia');
+  if (L.length > 1) { const k = await menu('Hay más de un diario en tu Drive', L.map((x, i) => ({ v: String(i), t: pl(x.n, 'entrada', 'entradas'), i: 'book-open', d: x.ult ? 'La última, del ' + fDia(x.ult) : '' }))); if (!k) return; L = [L[+k]]; }
+  const d = L[0], r = await hoja({ titulo: 'Encontré tu diario', clase: 'escribe', cuerpo: `<p><b>${pl(d.n, 'entrada', 'entradas')}</b>${d.ult ? `, la última del ${fDia(d.ult)}` : ''}.</p>${campo('Contraseña del diario', 'p', 'type="password" autocomplete="current-password" required autofocus')}${noVa(mal)}`, ok: 'Abrirlo acá' }); if (!r) return;
+  aviso('Trayendo tu diario…', { ms: 120000 }); try { const x = await Dr.leerDiario(d.v); await V.importBackup(new Blob([x.texto]), r.p); await Dr.fijarRev(x.rev); sinAviso(); navigator.storage?.persist?.(); await ofrecerHuella(); await entrar(); Dr.sincronizar(); } catch (e) { if (e.cod === 'clave') { sinAviso(); return desdeDrive(L, 1); } aviso(e.message, { ms: 7000 }); }
 }
 export async function abrirCopia() {
   const L = await elegir('', true); if (!L.length) return; let cab = null; for (const f of L) { const h = await V.cabeceraDe(f).catch(() => null); if (h) { cab = f; break; } }
   if (!cab) return aviso('Ese archivo no es una copia de Mi diario', { ms: 6000 }); const h = await V.cabeceraDe(cab), v = await V.vault(), igual = v && V.isOpen() && h.id && h.id === v.id;
-  const r = igual ? { p: '' } : await hoja({ titulo: 'Abrir la copia', clase: 'escribe', cuerpo: `<p>${esc(cab.name)}</p>${campo('Contraseña que tenía el diario en ese momento', 'p', 'type="password" autocomplete="current-password" required autofocus')}`, ok: 'Abrir' }); if (!r) return;
-  aviso('Abriendo la copia…', { ms: 120000 });
-  try { const x = await V.importBackup(cab, r.p); for (const f of L) if (f !== cab) await V.unirBinarios(await f.text()); if (x.nuevo) { sinAviso(); navigator.storage?.persist?.(); await ofrecerHuella(); } await entrar(!x.nuevo); aviso((x.nuevo ? `Diario recuperado: ${pl(x.n, 'entrada', 'entradas')}.` : x.n ? `Copia combinada: ${pl(x.n, 'entrada nueva', 'entradas nuevas')}.` : 'Copia combinada. Ya tenías todas las entradas.') + (x.malos ? ` ${x.malos} elementos no se pudieron leer.` : ''), { ms: 7000 }); }
-  catch (e) { aviso(e.message, { ms: 7000 }); }
+  for (let mal = 0; ; mal = 1) {
+    const r = igual && !mal ? { p: '' } : await hoja({ titulo: 'Abrir la copia', clase: 'escribe', cuerpo: `<p>${esc(cab.name)}</p>${campo('Contraseña que tenía el diario en ese momento', 'p', 'type="password" autocomplete="current-password" required autofocus')}${noVa(mal)}`, ok: 'Abrir' }); if (!r) return;
+    aviso('Abriendo la copia…', { ms: 120000 });
+    try { const x = await V.importBackup(cab, r.p); for (const f of L) if (f !== cab) await V.unirBinarios(await f.text()); if (x.nuevo) { sinAviso(); navigator.storage?.persist?.(); await ofrecerHuella(); } await entrar(!x.nuevo); aviso((x.nuevo ? `Diario recuperado: ${pl(x.n, 'entrada', 'entradas')}.` : x.n ? `Copia combinada: ${pl(x.n, 'entrada nueva', 'entradas nuevas')}.` : 'Copia combinada. Ya tenías todas las entradas.') + (x.malos ? ` ${x.malos} elementos no se pudieron leer.` : ''), { ms: 7000 }); return; }
+    catch (e) { if (e.cod === 'clave') { sinAviso(); continue; } return aviso(e.message, { ms: 7000 }); }
+  }
 }
 A.abrircopia = abrirCopia;
 

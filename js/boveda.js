@@ -120,7 +120,7 @@ async function* lineasDe(file) {
 }
 const leerCabecera = s => { try { const h = JSON.parse(s); if (h.app !== 'mi-diario') return null; h.pw = abre(h.pw); h.rec = abre(h.rec); if (h.sello) h.sello = abre(h.sello); return h; } catch { return null; } };
 async function abrirCabecera(h, secreto) {
-  try { return await openPass(h.pw, secreto, 'pw'); } catch { } try { return await openPass(h.rec, cleanCode(secreto), 'rec'); } catch { throw new Error('La contraseña no corresponde a esa copia'); }
+  try { return await openPass(h.pw, secreto, 'pw'); } catch { } try { return await openPass(h.rec, cleanCode(secreto), 'rec'); } catch { throw Object.assign(new Error('La contraseña no corresponde a esa copia'), { cod: 'clave' }); }
 }
 // Suma a este diario lo que venga de afuera. Gana lo más nuevo; si acá había cambios sin copiar en la misma entrada, se conservan las dos versiones.
 async function unir(it, bk, misma) {

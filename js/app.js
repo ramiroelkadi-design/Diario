@@ -8,7 +8,7 @@ import { vistas, mostrar, siAbierta, olvidar, ir, partes, actual, reemplazar, re
 import { eligiendo, elegido_, soltarUrls } from './fotos.js';
 import * as Dr from './drive.js';
 import * as Av from './avisos.js';
-import { mostrarEntrada, ocultar, alEntrar, conBio, conectar, conectadoAntes, activarHuella } from '../vistas/entrar.js';
+import { mostrarEntrada, ocultar, alEntrar, conBio, conectar, conectadoAntes, activarHuella, puedeAvisar, prenderAviso } from '../vistas/entrar.js';
 import { botonNube } from '../vistas/hoy.js';
 import { editando, cerrarEd, flush } from '../vistas/escribir.js';
 import { callar } from './voz.js';
@@ -52,7 +52,7 @@ addEventListener('hashchange', () => { if (/^#\/conectar\//.test(location.hash))
 
 /* ---------- primeros pasos ---------- */
 A.primeros = async () => {
-  const r = await hoja({ titulo: '¿Cuándo vas a escribir?', no: 'Ahora no', ok: 'Seguir', cuerpo: `<p>Los diarios se sostienen cuando van pegados a algo que ya hacés: después del gimnasio, con el café, antes de dormir.</p>${campo('Mi momento', 'm', 'autocomplete="off" placeholder="Después de…"')}${campo('A qué hora más o menos', 'h', 'type="time"', '09:30')}` }); if (r) await V.setMeta('aviso', { on: 0, momento: r.m.trim(), hora: r.h || '09:30' });
+  const con = puedeAvisar(), r = await hoja({ titulo: '¿Cuándo vas a escribir?', no: 'Ahora no', ok: con ? 'Avisame a esa hora' : 'Seguir', cuerpo: `<p>Los diarios se sostienen cuando van pegados a algo que ya hacés: después del gimnasio, con el café, antes de dormir.${con ? ' El aviso llega solo si ese día todavía no escribiste.' : ''}</p>${campo('Mi momento', 'm', 'autocomplete="off" placeholder="Después de…"')}${campo('A qué hora más o menos', 'h', 'type="time" required', '09:30')}` }); if (r) { await V.setMeta('aviso', { on: 0, momento: r.m.trim(), hora: r.h || '09:30' }); if (con) await prenderAviso(r.h || '09:30', r.m.trim()); }
   if (vivas().length) return; const t = await hoja({ titulo: '¿Ya tenías un diario?', no: 'Empiezo de cero', ok: 'Traerlo', cuerpo: '<p>Podés pasar tu Doc de Google o un Word completo. La app lo separa sola por fecha y lo revisás antes de guardar.</p>' }); if (t) ir('#/importar');
 };
 // Al pasar de la primera versión a esta, una sola vez
