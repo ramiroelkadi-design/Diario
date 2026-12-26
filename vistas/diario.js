@@ -24,7 +24,7 @@ vistas.diario = {
   html(a, b) {
     if (a === 'tema') B = { ...B0(), tag: b }; else if (a === 'quien') B = { ...B0(), who: b }; else if (a === 'buscar') B = { ...B0(), q: b }; if (a === 'mes' && b) mes = b; if (['tema', 'quien', 'buscar'].includes(a) || (a === 'mes' && b)) { reemplazar(a === 'mes' ? '#/diario/mes' : '#/diario'); if (a !== 'mes') a = ''; }
     const p = ['mes', 'fotos', 'frases'].includes(a) ? a : 'entradas';
-    return `<header class="cab"><div class="cab-b"><span class="e"></span>${p === 'frases' ? `<button class="i" data-a="nfrase" aria-label="Frase nueva">${ico('plus')}</button>` : ''}</div><div class="cab-f" style="margin-top:-14px"><h1 style="font-size:2.25rem">Diario</h1></div></header><div class="hoja">${segm(PEST, p, 'pest')}${{ entradas, mes: calendario, fotos: galeria, frases }[p]()}</div>`;
+    return `<header class="cab"><div class="cab-b"><span class="e"></span></div><div class="cab-f" style="margin-top:-14px"><h1 style="font-size:2.25rem">Diario</h1></div></header><div class="hoja">${segm(PEST, p, 'pest')}${{ entradas, mes: calendario, fotos: galeria, frases }[p]()}</div>`;
   },
   tras(a) { if (a === 'frases') { pintarFrases(); const q = $('#fq'); if (q) q.oninput = () => { fq = q.value; pintarFrases(); }; return; } if ($('#res')) { resultados(); const q = $('#q'); let t; q.oninput = () => { B.q = q.value; B.n = 30; $('#limpia').hidden = !B.q; clearTimeout(t); t = setTimeout(resultados, 110); }; } }, sale() { ojo?.disconnect(); }
 };

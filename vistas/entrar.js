@@ -7,6 +7,7 @@ import { ventana, altoTotal, ponerCielo } from '../js/marco.js';
 import { elegir } from '../js/fotos.js';
 import * as Dr from '../js/drive.js';
 import { raro } from '../js/raros.js';
+import * as Av from '../js/avisos.js';
 import { ir, olvidar } from '../js/ruta.js';
 
 let entrar = async () => { }, bioAb = null; export const alEntrar = f => { entrar = f; };
@@ -68,7 +69,10 @@ async function despues(L = []) {
     const r = await hoja({ titulo: 'En tu Drive ya hay un diario', clase: 'escribe', cuerpo: `<p>Tiene <b>${otro.n} entradas</b>${otro.ult ? `, la última del ${fDia(otro.ult)}` : ''}. Si es tuyo, escribí la contraseña con la que lo creaste y los unimos: desde ahí este equipo y el otro comparten el mismo diario y la misma contraseña.</p>${campo('Contraseña de ese diario', 'p', 'type="password" autocomplete="current-password"')}`, ok: 'Unirlos', no: 'Dejarlos separados' });
     if (r) { aviso('Uniendo los diarios…', { ms: 120000 }); try { const x = await Dr.leerDiario(otro.v), q = await V.adoptar(x.texto, r.p); await Dr.fijarRev(x.rev); await entrar(true); aviso(`Listo, sumé ${q.n} entradas.`, { ico: 'check-circle' }); if (await V.bioAvailable()) await ofrecerHuella(); } catch (e) { aviso(e.message, { ms: 7000 }); } }
   }
-  const s = await Dr.sincronizar({ forzar: 1 }); if (s.ok) aviso('Copia guardada en tu Drive. Desde ahora se hace sola.', { ico: 'cloud-check', ms: 7000 }); else if (s.error) aviso(s.error, { ms: 8000 });
+  const s = await Dr.sincronizar({ forzar: 1 }); if (s.error) return aviso(s.error, { ms: 8000 }); if (!s.ok) return; aviso('Copia guardada en tu Drive. Desde ahora se hace sola.', { ico: 'cloud-check', ms: 7000 });
+  const a = await Av.aviso_(); if (a?.on || !Av.hayAvisos() || Notification.permission === 'denied') return; await espera(1200); // con Drive conectado ya se puede mandar el aviso diario
+  const r = await hoja({ titulo: '¿Te aviso para escribir?', cuerpo: `<p>Un aviso por día, y solo si todavía no escribiste. Lo cambiás cuando quieras en Ajustes.</p>${campo('A qué hora', 'h', 'type="time" required', a?.hora || '21:30')}`, ok: 'Activar el aviso', no: 'Ahora no' }); if (!r) return;
+  try { await Av.activar({ hora: r.h, dias: [1, 2, 3, 4, 5, 6, 7], momento: a?.momento || '' }); aviso(`Listo. El aviso llega a las ${r.h}, si no escribiste antes.`, { ico: 'bell-ringing', ms: 6000 }); } catch (e) { aviso(e.message, { ms: 7000 }); }
 }
 async function desdeDrive(L) {
   L ||= await Dr.diarios().catch(() => []); const d = L[0]; if (!d) return aviso('En tu Drive todavía no hay ninguna copia');

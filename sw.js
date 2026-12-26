@@ -1,6 +1,6 @@
 // Mi diario. Subí el número de V al cambiar cualquier archivo de la app.
 importScripts('./js/copia.js');
-const V = 'diario-v2.0';
+const V = 'diario-v2.1';
 const APP = ['./', './index.html', './manifest.webmanifest', './css/app.css', './fuentes/piazzolla.woff2', './fuentes/piazzolla-italica.woff2', './fuentes/archivo.woff2', './iconos/icono-192.png', './iconos/icono-512.png', './iconos/insignia.png',
   ...['copia', 'app', 'util', 'iconos', 'boveda', 'estado', 'ui', 'marco', 'cielo', 'ruta', 'fotos', 'voz', 'drive', 'avisos', 'compas', 'importar', 'qr', 'qr-lib', 'raros'].map(n => `./js/${n}.js`), ...['entrar', 'piezas', 'hoy', 'escribir', 'leer', 'diario', 'listas', 'numeros', 'ajustes', 'importar', 'extras'].map(n => `./vistas/${n}.js`)];
 const RAIZ = new URL('./', self.registration.scope).pathname;

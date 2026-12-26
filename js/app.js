@@ -25,7 +25,7 @@ siAbierta(() => V.isOpen()); let abierto = false;
 async function entrar(sigue) {
   await V.completar(); const mal = await cargar(); abierto = true; document.body.classList.toggle('discreto', !!S.loc.discreto); tema(); if (!sigue) olvidar(); $('#nav').hidden = false; ocultar(); toque();
   if (/^#\/conectar\//.test(location.hash)) reemplazar('#/hoy'); const [n] = partes(); if (!sigue && S.loc.directo && (!location.hash || n === 'hoy') && !entradasDe(hoy()).length && vivas().length) reemplazar('#/escribir');
-  await mostrar({ seco: 1 }); if (mal) aviso(`${mal} elementos están dañados y no se pudieron abrir.`); purgar();
+  navigator.storage?.persisted?.().then(p => p || navigator.storage.persist()).catch(() => { }); await mostrar({ seco: 1 }); if (mal) aviso(`${mal} elementos están dañados y no se pudieron abrir.`); purgar();
   await Dr.mirar(); if (Dr.est.estado !== 'no') { Dr.sincronizar().then(r => r.trajo && !editando() && refrescar()); Dr.diaria(); Av.revisar(['luna'].filter(k => !S.C.raros?.[k])); } await conectadoAntes(); await recibir(); await novedades(); if (V.isOpen()) asoman();
 }
 alEntrar(entrar);
@@ -36,9 +36,14 @@ async function cerrar(auto) {
 A.cerrojo = () => cerrar(false);
 let salio = 0, quieto; const toque = () => { clearTimeout(quieto); quieto = setTimeout(() => ocupado || eligiendo() ? toque() : cerrar(false), 10 * 6e4); }; ['pointerdown', 'keydown'].forEach(t => addEventListener(t, () => V.isOpen() && toque(), { passive: true }));
 document.addEventListener('visibilitychange', () => {
+  document.body.classList.toggle('tapado', document.visibilityState === 'hidden'); // en la lista de apps recientes se ve el cielo, no lo escrito
   if (document.visibilityState === 'hidden') { salio = Date.now(); if (!V.isOpen()) return; flush().catch(() => { }).then(() => Dr.alSalir()); if (eligiendo() || ocupado) return; if (!S.loc.cierre) cerrar(false); }
   else { const t = Date.now() - salio, p = eligiendo(); elegido_(); if (V.isOpen() && !p && !ocupado && t > S.loc.cierre * 6e4) cerrar(true); else if (!V.isOpen()) { if ($('#entrar .dedo')) conBio(true); } else if (Dr.est.estado !== 'no' && t > 6e4) Dr.sincronizar().then(r => r.trajo && !editando() && refrescar()); }
 });
+
+/* ---------- deslizar: entre entradas, meses y cielos ---------- */
+let tq = null; addEventListener('touchstart', e => { tq = e.touches.length === 1 && !e.target.closest('.desl,.graf,.tira,dialog,textarea,input') ? [e.touches[0].clientX, e.touches[0].clientY, Date.now()] : null; }, { passive: true });
+addEventListener('touchend', e => { if (!tq) return; const t = e.changedTouches[0], x = t.clientX - tq[0], y = t.clientY - tq[1], ms = Date.now() - tq[2], [n, a] = partes(); tq = null; if (Math.abs(x) < 70 || Math.abs(y) > 50 || ms > 600 || getSelection().toString()) return; const s = x < 0, b = n === 'e' ? $(s ? '.pn .ps' : '.pn .pa') : n === 'diario' && a === 'mes' && scrollY < 420 ? $$('[data-a=mesmov]')[s ? 1 : 0] : n === 'cielo' ? $$('[data-a=otrocielo]')[s ? 1 : 0] : null; if (b && !b.disabled) b.click(); }, { passive: true });
 
 /* ---------- copia ---------- */
 Dr.alCambiar(() => { const n = $('#nube'); if (n) n.outerHTML = botonNube(); }); Dr.alTraer(r => { if (editando()) return; if (r.fotos) return $$('img.falta').forEach(i => { i.classList.remove('falta'); i.removeAttribute('src'); }); });

@@ -44,7 +44,9 @@ export async function cerrarEd() { if (!ed) return; await flush(); ed = null; }
 /* ---------- texto con estilo en vivo ---------- */
 const inl = s => esc(s).replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '<span class="m">**</span><span class="n">$1</span><span class="m">**</span>').replace(/(^|[\s(¡¿])([#@][\p{L}\p{N}_-]*\p{L}[\p{L}\p{N}_-]*)/gu, '$1<span class="t">$2</span>');
 const vestir = t => t.split('\n').map(l => { let m; if (m = /^\[([ x])\] (.*)$/.exec(l)) return `<span class="c ${m[1] === 'x' ? 'x' : ''}">[${m[1]}] </span><span class="h">${inl(m[2])}</span>`; if (l.startsWith('- ')) return `<span class="g">- </span>${inl(l.slice(2))}`; if (m = /^(#{1,3} )(.*)$/.exec(l)) return `<span class="m">${m[1]}</span><span class="s">${inl(m[2])}</span>`; return inl(l); }).join('\n') + '\n';
-function crecer() { const t = $('#tx'); if (!t) return; const y = scrollY; t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; if (scrollY !== y) scrollTo(0, y); $('#esp').innerHTML = vestir(t.value); }
+function crecer() { const t = $('#tx'); if (!t) return; const y = scrollY; t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; if (scrollY !== y) scrollTo(0, y); $('#esp').innerHTML = vestir(t.value); requestAnimationFrame(seguir); }
+// El renglón que se escribe queda siempre arriba de la barra
+function seguir() { const t = $('#tx'), b = $('.barra'); if (!t || !b || document.activeElement !== t || t.selectionStart !== t.selectionEnd) return; const r = document.createRange(), w = document.createTreeWalker($('#esp'), NodeFilter.SHOW_TEXT); let n, k = t.selectionStart; while ((n = w.nextNode()) && n.length < k) k -= n.length; if (!n) return; r.setStart(n, Math.min(k, n.length)); r.collapse(true); const c = r.getClientRects()[0] || n.parentNode.getBoundingClientRect(), tope = b.getBoundingClientRect().top - 26, s = $('#suger'); const f = c.bottom - (tope - (s && !s.hidden ? 56 : 0)); if (f > 0) scrollBy(0, f); }
 const marcaG = s => { const g = $('#guardado'); if (g) g.textContent = s; };
 export const sucia = () => { if (!ed) return; despejar(); ed.viva = 1; ed.sucio = 1; marcaG(''); clearTimeout(reloj); reloj = setTimeout(() => flush().catch(() => { }), 650); };
 export async function flush() {
@@ -61,8 +63,11 @@ document.addEventListener('selectionchange', () => { if (ed && document.activeEl
 document.addEventListener('click', e => { if (e.target.id !== 'tx' || !ed) return; const t = e.target; if (t.selectionStart !== t.selectionEnd) return; const [a, , l] = renglon(); if (/^\[[ x]\] /.test(l) && t.selectionStart - a <= 3) { const x = l[1] === 'x'; t.setRangeText(x ? ' ' : 'x', a + 1, a + 2); vibra(8); ed.e.text = t.value; sucia(); crecer(); } });
 document.addEventListener('keydown', e => {
   if (!ed) return; if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); return A.listo(); } if (e.target.id === 'tit' && e.key === 'Enter') { e.preventDefault(); return $('#tx').focus(); }
-  if (e.target.id !== 'tx' || e.key !== 'Enter' || e.isComposing) return; const t = e.target, s = t.value.lastIndexOf('\n', t.selectionStart - 1) + 1, m = /^(\[[ x]\] |- )(.*)$/.exec(t.value.slice(s, t.selectionStart)); if (!m) return;
-  e.preventDefault(); if (!m[2].trim()) { t.setRangeText('', s, t.selectionStart, 'end'); ed.e.text = t.value; sucia(); crecer(); } else poner('\n' + (m[1] === '- ' ? '- ' : '[ ] ')); // Enter sigue la lista; dos veces la termina
+});
+// Enter sigue la lista; dos veces la termina. Va por beforeinput porque el teclado del celular no siempre avisa la tecla.
+document.addEventListener('beforeinput', e => {
+  if (!ed || e.target.id !== 'tx' || e.inputType !== 'insertLineBreak' || !e.cancelable) return; const t = e.target, s = t.value.lastIndexOf('\n', t.selectionStart - 1) + 1, m = /^(\[[ x]\] |- )(.*)$/.exec(t.value.slice(s, t.selectionStart)); if (!m) return;
+  e.preventDefault(); if (!m[2].trim()) { t.setRangeText('', s, t.selectionStart, 'end'); ed.e.text = t.value; sucia(); crecer(); } else poner('\n' + (m[1] === '- ' ? '- ' : '[ ] '));
 });
 document.addEventListener('paste', e => { if (!ed || e.target.id !== 'tx') return; const L = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/')); if (L.length) { e.preventDefault(); agregarFotos(L); } });
 document.addEventListener('dragover', e => { if (ed) e.preventDefault(); }); document.addEventListener('drop', e => { if (!ed) return; const L = [...(e.dataTransfer?.files || [])].filter(f => f.type.startsWith('image/')); if (L.length) { e.preventDefault(); agregarFotos(L); } });
