@@ -1,8 +1,8 @@
 // Mi diario. Subí el número de V al cambiar cualquier archivo de la app.
 importScripts('./js/copia.js');
-const V = 'diario-v2.1';
+const V = 'diario-v2.2';
 const APP = ['./', './index.html', './manifest.webmanifest', './css/app.css', './fuentes/piazzolla.woff2', './fuentes/piazzolla-italica.woff2', './fuentes/archivo.woff2', './iconos/icono-192.png', './iconos/icono-512.png', './iconos/insignia.png',
-  ...['copia', 'app', 'util', 'iconos', 'boveda', 'estado', 'ui', 'marco', 'cielo', 'ruta', 'fotos', 'voz', 'drive', 'avisos', 'compas', 'importar', 'qr', 'qr-lib', 'raros'].map(n => `./js/${n}.js`), ...['entrar', 'piezas', 'hoy', 'escribir', 'leer', 'diario', 'listas', 'numeros', 'ajustes', 'importar', 'extras'].map(n => `./vistas/${n}.js`)];
+  ...['copia', 'app', 'util', 'iconos', 'boveda', 'estado', 'ui', 'marco', 'cielo', 'ruta', 'fotos', 'voz', 'drive', 'avisos', 'compas', 'importar', 'qr', 'qr-lib', 'raros', 'instalar'].map(n => `./js/${n}.js`), ...['entrar', 'piezas', 'hoy', 'escribir', 'leer', 'diario', 'listas', 'numeros', 'ajustes', 'importar', 'extras'].map(n => `./vistas/${n}.js`)];
 const RAIZ = new URL('./', self.registration.scope).pathname;
 const llenar = async () => { const c = await caches.open(V); await c.addAll(APP.map(u => new Request(u, { cache: 'reload' }))); };
 self.addEventListener('install', e => e.waitUntil(llenar().then(async () => { if (!(await caches.keys()).some(k => /^diario-v2/.test(k) && k !== V)) await self.skipWaiting(); }))); // desde la primera versión se pasa directo; después espera a que el diario se cierre

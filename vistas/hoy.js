@@ -1,6 +1,6 @@
 // Hoy: el cielo de este momento, la hoja para escribir y lo que acompaña el día.
 import { $, esc, ico, hoy, mas, dif, D, dSem, cap, fDia, fLarga, fMes, MES, pl, vibra, clima, ANIMO, fCorta, ahora } from '../js/util.js';
-import { S, vivas, ordenadas, sellada, datos, rachas, listas, dia, guardarDia, guardar, entradasDe, animoDe, habito, toca, nueva } from '../js/estado.js';
+import { S, vivas, ordenadas, sellada, datos, rachas, listas, dia, guardarDia, guardar, entradasDe, animoDe, habito, toca, nueva, local } from '../js/estado.js';
 import { A, hoja, aviso, tilde, menu, campo } from '../js/ui.js';
 import { altoTotal, cieloDeHoy, est } from '../js/marco.js';
 import { vistas, ir, refrescar, partes } from '../js/ruta.js';
@@ -9,6 +9,7 @@ import { est as copia } from '../js/drive.js';
 import { tarjeta, animosFila, semana, habitoBoton, medidas, evitarTxt, marcaCk, cabeza } from './piezas.js';
 import { hayDictado } from '../js/voz.js';
 import { alcance } from '../js/raros.js';
+import { sePuede, instalar } from '../js/instalar.js';
 
 let nq = 0, dq = ''; const pregunta = () => { if (dq !== hoy()) { dq = hoy(); nq = 0; } const P = preguntas(); return P[nq % P.length]; };
 const nubeIco = () => ({ no: ['cloud-slash', 'La copia automática no está conectada'], bien: ['cloud-check', 'Copia al día'], yendo: ['cloud-arrow-up', 'Copiando'], espera: ['cloud-arrow-up', 'Copia pendiente'], sinred: ['cloud-slash', 'Sin conexión, se copia después'], error: ['cloud-warning', 'La copia tiene un problema'] })[copia.estado] || ['cloud-slash', ''];
@@ -27,7 +28,7 @@ vistas.hoy = {
       ${cartas.map(e => `<a class="tarj" style="margin-bottom:14px" href="#/e/${e.id}">${ico('envelope-open')}<span><b>Tenés una carta tuya para abrir</b>La escribiste el ${fDia(e.date)}.</span></a>`).join('')}
       ${deHoy.length ? `<section>${deHoy.map(e => tarjeta(e, [], 'hora')).join('')}<div class="chips" style="margin-top:8px"><a class="chip on" href="#/escribir/${deHoy.at(-1).id}/mas">${ico('pencil-simple')}Seguir</a><button class="chip" data-a="contar">${ico('microphone')}Por voz</button><a class="chip" href="#/escribir">Otra entrada</a></div></section>`
         : `<section class="papel"><button class="pregunta" data-a="escribirq">${pregunta() === propiaQ() && !nq ? '<small class="tuya">Te la dejaste para hoy</small>' : ''}<q>${esc(pregunta())}</q><span class="linea" style="position:static">Con una línea alcanza<i class="cursor"></i></span></button><div class="tiras">${hayDictado ? `<button data-a="contar">${ico('microphone')}Contarlo</button>` : ''}<button data-a="fotoya">${ico('camera')}Una foto</button><button data-a="minuto">${ico('timer')}En un minuto</button><button data-a="otraq" aria-label="Otra pregunta">${ico('shuffle')}</button></div></section>`}
-      ${cerca()}${sinCopia(todas)}
+      ${cerca()}${sinCopia(todas)}${sePuede() && !S.loc.sininst ? `<div class="tarj" style="margin-bottom:30px">${ico('device-mobile')}<span><b>Ponela en tu pantalla de inicio</b>Se abre con un toque, sin el navegador.<span class="chips" style="margin-top:12px"><button class="b" data-a="instalar">Instalar</button><button class="b" style="background:none;color:inherit" data-a="noinstalar">Ahora no</button></span></span></div>` : ''}
       <div id="tudia">${tuDia(t)}</div>
       ${resumenes(t, todas)}${memoria(t, todas)}${fraseDia()}
       ${!todas.length ? `<section>${`<button class="tarj" data-a="irimportar">${ico('file-arrow-up')}<span><b>Traé lo que ya escribiste</b>De un Doc de Google o un Word. Se separa solo por fecha.</span></button>`}</section>` : ''}
@@ -64,7 +65,9 @@ function memoria(t, todas) {
 function fraseDia() { const F = [...S.F.values()].filter(f => !f.del), fav = F.filter(f => f.fav), L = fav.length >= 3 ? fav : F; if (!L.length) return ''; const f = L[Math.floor(D(hoy()).getTime() / 864e5) % L.length]; return `<section><a class="fr1" href="#/diario/frases"><blockquote>${esc(f.text)}</blockquote>${f.by ? `<cite>${esc(f.by)}</cite>` : ''}</a></section>`; }
 
 /* ---------- acciones ---------- */
+document.addEventListener('instalable', () => { if (partes()[0] === 'hoy' && $('.v-hoy')) refrescar(); });
 Object.assign(A, {
+  instalar: async () => { if (await instalar() === 'accepted') aviso('Listo. Buscá el ícono de Diario en tu pantalla de inicio.', { ico: 'check-circle', ms: 7000 }); refrescar(); }, noinstalar: async () => { await local({ sininst: 1 }); refrescar(); },
   otraq: () => { nq++; $('.tuya')?.remove(); const q = $('.pregunta q'); q.textContent = pregunta(); q.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], 220); },
   escribirq: () => { A.escribir({ q: pregunta() }); },
   minuto: () => ir('#/minuto'), irimportar: () => ir('#/importar'),
